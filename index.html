@@ -1,0 +1,749 @@
+<!doctype html>
+<html lang="id">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Raffle Airdrop Manager — Multi Wallet</title>
+  <style>
+    :root{
+      --bg:#0f1724; --panel:#0f2436; --muted:#9ca3af; --accent:#6366f1; --card:#0f2436; --glass: rgba(255,255,255,0.03);
+      --success:#10b981; --danger:#ef4444;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial;color:#e6eef8;background:var(--bg)}
+    .app{display:flex;height:100vh;gap:12px;padding:18px}
+
+    /* Sidebar */
+    .sidebar{width:260px;background:var(--panel);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px}
+    .brand{font-weight:700}
+    .wallets{flex:1;overflow:auto;padding-right:6px}
+    .wallet{display:flex;justify-content:space-between;align-items:center;padding:8px;border-radius:8px;cursor:pointer}
+    .wallet.active{background:linear-gradient(90deg, rgba(255,255,255,0.02), transparent)}
+    .wallet small{color:var(--muted)}
+    .wallet-controls{display:flex;gap:8px}
+    .btn{background:var(--glass);border-radius:8px;padding:8px 10px;border:1px solid rgba(255,255,255,0.06);cursor:pointer;color:var(--muted);font-size:13px}
+    .btn:hover{opacity:0.95}
+    .add-wallet-btn{width:40px;height:40px;padding:0;border-radius:10px;background:var(--accent);color:white;border:0;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(99,102,241,0.12);font-weight:600}
+    .wallet-add .search{flex:1;min-width:0}
+
+    /* Main */
+    .main{flex:1;display:flex;flex-direction:column;gap:12px}
+    .topbar{display:flex;gap:10px;align-items:center}
+    .search{flex:1;padding:8px 10px;border-radius:10px;border:1px solid rgba(255,255,255,0.03);background:var(--card);color:#dbeafe}
+    .controls{display:flex;gap:8px}
+    .panel{background:var(--panel);border-radius:12px;padding:12px;flex:1;display:flex;flex-direction:column;gap:12px}
+
+    /* Tabs */
+    .tabs{display:flex;gap:8px}
+    .tab{padding:8px 12px;border-radius:10px;cursor:pointer}
+    .tab.active{background:linear-gradient(90deg,var(--accent),#7c3aed);color:white}
+
+    /* Table */
+    .table-wrap{overflow:auto}
+    table{width:100%;border-collapse:collapse;table-layout:fixed;min-width:800px}
+    th,td{padding:8px 10px;border-bottom:1px solid rgba(255,255,255,0.03);vertical-align:top}
+    th{background:transparent;text-align:left;font-weight:600;color:var(--muted);font-size:13px}
+    th.col-name{width:220px} th.col-desc{width:320px} th.col-dist{width:160px} th.col-status{width:110px} th.col-action{width:80px;text-align:center}
+    .cell{min-height:40px;max-height:240px;overflow:auto;padding:6px;border-radius:6px;background:transparent}
+    input[type=date]{width:100%;padding:6px;border-radius:6px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+    select{width:100%;padding:6px;border-radius:6px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+
+    .row-actions{display:flex;gap:6px;justify-content:center}
+    .icon-btn{background:transparent;border:0;padding:6px;border-radius:6px;cursor:pointer}
+    .icon-btn svg{width:16px;height:16px;opacity:0.9}
+    .muted{color:var(--muted);font-size:13px}
+    .small{font-size:12px;color:var(--muted)}
+
+    /* tokens */
+    .tokens{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+    .token{display:inline-flex;align-items:center;gap:6px;padding:6px 8px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:rgba(255,255,255,0.02);font-size:13px}
+    .token span.text{white-space:nowrap}
+    .token .remove-btn{background:transparent;border:0;color:var(--danger);cursor:pointer;padding:0;margin-left:6px;font-weight:700}
+    .token-add{background:transparent;border:0;padding:0 6px;cursor:pointer;color:var(--accent);font-weight:700}
+    .token input{border:0;background:transparent;color:inherit;outline:none;padding:0;margin:0}
+    .token input.size-auto{min-width:1ch;width:1ch}
+    .wallet-name{display:flex;align-items:center;gap:8px}
+    .wallet-name input{padding:6px 8px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+    .wallet-actions{display:flex;gap:6px}
+
+    .footer-row{display:flex;justify-content:space-between;align-items:center;margin-top:10px}
+
+    @media (max-width:900px){.sidebar{display:none}.table-wrap{overflow:auto}}
+  </style>
+</head>
+
+<body>
+  <div class="app">
+    <div class="sidebar">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><div class="brand">Raffle Airdrop</div><div class="small">Manager — multi-wallet</div></div>
+        <div class="wallet-controls">
+          <button id="importAllBtn" class="btn" title="Import (replace all)">Import</button>
+          <button id="exportAllBtn" class="btn" title="Export all">Export</button>
+        </div>
+      </div>
+
+      <div class="wallet-add" style="display:flex;gap:8px;align-items:center">
+        <input id="newWalletName" class="search" placeholder="Nama wallet baru" />
+        <button id="addWalletBtn" class="btn add-wallet-btn" title="Tambah wallet">+</button>
+      </div>
+
+      <div class="wallets" id="walletList"></div>
+      <div style="display:flex;gap:8px">
+        <button id="exportCurrentBtn" class="btn">Export Wallet</button>
+        <button id="clearBtn" class="btn">Reset</button>
+      </div>
+    </div>
+
+    <div class="main">
+      <div class="topbar">
+        <input id="globalSearch" class="search" placeholder="Cari nama / deskripsi..." />
+        <div class="controls">
+          <button id="addRowBtn" class="btn">+ Row</button>
+          <button id="importBtn" class="btn">Import Wallet</button>
+          <button id="exportBtn" class="btn">Export Wallet</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <div id="currentWalletTitle" style="font-weight:700;font-size:16px">Utama</div>
+            <div class="small" id="walletSubtitle">Airdrop aktif</div>
+          </div>
+          <div class="tabs">
+            <div id="tabAktif" class="tab active">Aktif</div>
+            <div id="tabSelesai" class="tab">Selesai</div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table id="dataTable">
+            <thead>
+              <tr>
+                <th class="col-name">Nama</th>
+                <th class="col-desc">Deskripsi</th>
+                <th class="col-dist">Distribusi</th>
+                <th class="col-status">Status</th>
+                <th class="col-action">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+        </div>
+
+        <div class="footer-row">
+          <div class="small muted">Tip: klik token untuk edit. Tekan Ctrl+S untuk ekspor wallet. Autosave aktif.</div>
+          <div><button id="addRowBottom" class="btn">Tambah Baris</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <input type="file" id="fileInput" style="display:none" accept="application/json" />
+
+  <script>
+  // persistence + helpers
+  const STORAGE_KEY = 'raffle_manager_v1';
+  let state = { wallets: {}, order: [], current: null, currentTab: 'aktif' };
+  const $ = id => document.getElementById(id);
+  const uid = ()=>Math.random().toString(36).slice(2,9);
+  const debounce = (fn, t=400)=>{let h; return (...a)=>{clearTimeout(h); h=setTimeout(()=>fn(...a),t)}};
+
+  function saveState(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+  const saveDebounced = debounce(saveState, 500);
+
+  function defaultData(){
+    const utamaId = 'wallet_utama';
+    state.wallets[utamaId] = { 
+      id:utamaId, 
+      name:'Utama', 
+      items:[ 
+        { 
+          id:uid(), 
+          name:'[ BSC ] x  [ raffle 1 ] x', 
+          desc:'Deskripsi contoh multi-line', 
+          distrib:{date:'', tba:true}, 
+          status:'---', 
+          done:false 
+        } 
+      ] 
+    };
+    state.order = [utamaId]; 
+    state.current = utamaId; 
+    state.currentTab = 'aktif';
+  }
+  
+  function loadState(){ 
+    const raw = localStorage.getItem(STORAGE_KEY); 
+    if(raw){ 
+      try{ 
+        state = JSON.parse(raw); 
+        if(!state.current || !state.order.length) defaultData(); 
+      }catch(e){ 
+        defaultData(); 
+      } 
+    } else {
+      defaultData(); 
+    }
+  }
+
+  // token helpers (shared)
+  function parseTokensFromString(s){ 
+    if(!s) return []; 
+    if(s.includes('[') && s.includes(']')){
+      const parts=[]; 
+      let buf=''; 
+      let inb=false; 
+      for(const ch of s){ 
+        if(ch==='['){ 
+          inb=true; 
+          buf='['; 
+        } else if(ch===']' && inb){ 
+          buf +=']'; 
+          parts.push(buf.trim()); 
+          inb=false; 
+          buf=''; 
+        } else if(inb){ 
+          buf += ch; 
+        } 
+      } 
+      if(parts.length) return parts; 
+    } 
+    if(s.includes(' x ')) return s.split(' x ').map(x=>x.trim()).filter(Boolean); 
+    return s.trim() ? [s.trim()] : []; 
+  }
+
+  function createTokensUI(tokens, onChange){
+    const wrap = document.createElement('div'); 
+    wrap.className = 'tokens';
+
+    function makeAddInput(){
+      const inp = document.createElement('input'); 
+      inp.type='text'; 
+      inp.className='size-auto'; 
+      inp.placeholder='';
+      const adjust = ()=>{ 
+        const l = Math.max(1, inp.value.length); 
+        inp.style.width = Math.min(40, l+1) + 'ch'; 
+      };
+      inp.addEventListener('input', adjust); 
+      setTimeout(adjust,0);
+      inp.addEventListener('keydown', (ev)=>{ 
+        if(ev.key==='Enter'){ 
+          ev.preventDefault(); 
+          const v = inp.value.trim(); 
+          if(v){ 
+            tokens.push(v); 
+            onChange(tokens); 
+            inp.value=''; 
+            render(); 
+            focusLastTokenInput(wrap); 
+          } 
+        } 
+      });
+      inp.addEventListener('blur', ()=>{ 
+        const v = inp.value.trim(); 
+        if(v){ 
+          tokens.push(v); 
+          onChange(tokens); 
+          inp.value=''; 
+          render(); 
+          focusLastTokenInput(wrap); 
+        } 
+      });
+      return inp;
+    }
+
+    function focusLastTokenInput(wrapEl){ 
+      // try to focus trailing input after render
+      setTimeout(()=>{
+        const last = wrapEl.querySelector('input.size-auto'); 
+        if(last) last.focus();
+      }, 40);
+    }
+
+    function render(){
+      wrap.innerHTML = '';
+      // render token boxes (data + remove)
+      tokens.forEach((t, idx)=>{
+        const tk = document.createElement('span'); 
+        tk.className = 'token';
+        const txt = document.createElement('span'); 
+        txt.className='text'; 
+        txt.textContent = t;
+        const rem = document.createElement('button'); 
+        rem.className='remove-btn'; 
+        rem.textContent='×'; 
+        rem.title='Hapus token';
+        rem.onclick = (ev)=>{ 
+          ev.stopPropagation(); 
+          tokens.splice(idx,1); 
+          onChange(tokens); 
+          render(); 
+        };
+        tk.appendChild(txt); 
+        tk.appendChild(rem); 
+        wrap.appendChild(tk);
+      });
+
+      // trailing single input + button (only one + at end of column)
+      const inputBox = document.createElement('span'); 
+      inputBox.className = 'token';
+      const addInput = makeAddInput();
+      const addBtn = document.createElement('button'); 
+      addBtn.className = 'token-add'; 
+      addBtn.textContent = '+'; 
+      addBtn.title = 'Tambah token';
+      addBtn.onclick = ()=>{ 
+        const v = addInput.value.trim();
+        if(v){ 
+          tokens.push(v); 
+          onChange(tokens); 
+          addInput.value=''; 
+          render(); 
+          focusLastTokenInput(wrap); 
+        } else {
+          addInput.focus(); 
+        }
+      };
+      inputBox.appendChild(addInput); 
+      inputBox.appendChild(addBtn); 
+      wrap.appendChild(inputBox);
+
+      // if no tokens initially, keep focus on input
+      if(tokens.length===0) focusLastTokenInput(wrap);
+    }
+
+    render();
+    return wrap;
+  }
+
+  // render wallets list (inline editable name)
+  function renderWallets(){
+    const list = $('walletList'); 
+    list.innerHTML='';
+    state.order.forEach(id => {
+      const w = state.wallets[id];
+      const el = document.createElement('div'); 
+      el.className = 'wallet' + (id===state.current ? ' active' : '');
+      el.onclick = ()=>{ 
+        state.current = id; 
+        state.currentTab='aktif'; 
+        render(); 
+      };
+
+      const left = document.createElement('div');
+      const nameWrap = document.createElement('div'); 
+      nameWrap.className='wallet-name';
+      
+      // Create a container for the wallet name and edit UI
+      const nameContainer = document.createElement('div');
+      nameContainer.style.display = 'flex';
+      nameContainer.style.alignItems = 'center';
+      nameContainer.style.gap = '8px';
+      
+      const nameText = document.createElement('div'); 
+      nameText.style.fontWeight='600'; 
+      nameText.textContent = w.name;
+
+      // edit inline
+      const editBtn = document.createElement('button'); 
+      editBtn.className='btn'; 
+      editBtn.textContent='✎'; 
+      editBtn.title='Edit nama wallet';
+      editBtn.onclick = (ev)=>{ 
+        ev.stopPropagation(); 
+        
+        // Create input field for editing
+        const inp = document.createElement('input'); 
+        inp.value = w.name;
+        inp.style.width = '100%';
+        inp.style.padding = '4px 8px';
+        inp.style.borderRadius = '6px';
+        inp.style.border = '1px solid rgba(255,255,255,0.1)';
+        inp.style.background = 'rgba(255,255,255,0.05)';
+        inp.style.color = 'inherit';
+        
+        // Handle saving
+        const saveName = () => {
+          const v = inp.value.trim(); 
+          if(v){ 
+            state.wallets[id].name = v; 
+            saveDebounced();
+            // Update UI without full re-render
+            nameText.textContent = v;
+            nameContainer.replaceChild(nameText, inp);
+            nameContainer.appendChild(editBtn);
+          }
+        };
+        
+        inp.onkeydown = (e)=>{ 
+          if(e.key==='Enter'){ 
+            e.preventDefault(); 
+            saveName(); 
+          } else if(e.key==='Escape') {
+            nameContainer.replaceChild(nameText, inp);
+            nameContainer.appendChild(editBtn);
+          }
+        };
+        
+        inp.onblur = () => saveName();
+        
+        // Replace text with input field
+        nameContainer.removeChild(editBtn);
+        nameContainer.replaceChild(inp, nameText);
+        inp.focus();
+        inp.select();
+      };
+
+      nameContainer.appendChild(nameText); 
+      nameContainer.appendChild(editBtn);
+      
+      const small = document.createElement('small'); 
+      small.textContent = `${w.items.filter(i=>!i.done).length} aktif • ${w.items.filter(i=>i.done).length} selesai`;
+      
+      left.appendChild(nameContainer); 
+      left.appendChild(small);
+
+      const right = document.createElement('div'); 
+      right.className='wallet-actions';
+      const delBtn = document.createElement('button'); 
+      delBtn.className='btn'; 
+      delBtn.textContent='🗑'; 
+      delBtn.title='Hapus wallet';
+      delBtn.onclick = (ev)=>{ 
+        ev.stopPropagation(); 
+        if(id==='wallet_utama'){ 
+          alert('Wallet Utama tidak bisa dihapus'); 
+          return; 
+        } 
+        if(confirm('Hapus wallet "'+w.name+'" beserta data?')){ 
+          delete state.wallets[id]; 
+          state.order = state.order.filter(x=>x!==id); 
+          if(state.current===id) state.current = state.order[0] || null; 
+          saveState(); 
+          render(); 
+        } 
+      };
+      right.appendChild(delBtn);
+
+      el.appendChild(left); 
+      el.appendChild(right); 
+      list.appendChild(el);
+    });
+  }
+
+  // render table
+  function renderTable(filterText=''){
+    const tbody = $('tableBody'); 
+    tbody.innerHTML=''; 
+    if(!state.current) return; 
+    const wallet = state.wallets[state.current];
+    $('currentWalletTitle').textContent = wallet.name; 
+    $('walletSubtitle').textContent = state.currentTab==='aktif' ? 'Airdrop aktif' : 'Airdrop selesai';
+
+    const items = wallet.items.filter(i=> state.currentTab==='aktif' ? !i.done : i.done ).filter(i=>{ 
+      if(!filterText) return true; 
+      const t = filterText.toLowerCase(); 
+      return (i.name||'').toLowerCase().includes(t) || (i.desc||'').toLowerCase().includes(t); 
+    });
+
+    items.forEach((item, rowIndex)=>{
+      const tr = document.createElement('tr');
+
+      // Nama
+      const tdName = document.createElement('td'); 
+      tdName.className='cell';
+      item.nameTokens = item.nameTokens || parseTokensFromString(item.name || '');
+      const nameUI = createTokensUI(item.nameTokens, (toks)=>{ 
+        item.nameTokens = toks; 
+        item.name = toks.join(' x '); 
+        saveDebounced(); 
+      });
+      tdName.appendChild(nameUI);
+
+      // Deskripsi
+      const tdDesc = document.createElement('td'); 
+      tdDesc.className='cell';
+      item.descTokens = item.descTokens || parseTokensFromString(item.desc || '');
+      const descUI = createTokensUI(item.descTokens, (toks)=>{ 
+        item.descTokens = toks; 
+        item.desc = toks.join(' x '); 
+        saveDebounced(); 
+      });
+      tdDesc.appendChild(descUI);
+
+      // Distribusi
+      const tdDist = document.createElement('td'); 
+      tdDist.className='cell';
+      const date = document.createElement('input'); 
+      date.type='date'; 
+      date.value = (item.distrib && item.distrib.date) ? item.distrib.date : '';
+      date.onchange = ()=>{ 
+        item.distrib = item.distrib || {}; 
+        item.distrib.date = date.value; 
+        saveDebounced(); 
+      };
+      const tbaLabel = document.createElement('label'); 
+      tbaLabel.className='small'; 
+      tbaLabel.style.display='flex'; 
+      tbaLabel.style.gap='6px'; 
+      tbaLabel.style.alignItems='center';
+      const tbaChk = document.createElement('input'); 
+      tbaChk.type='checkbox'; 
+      tbaChk.checked = item.distrib ? !!item.distrib.tba : false; 
+      tbaChk.onchange = ()=>{ 
+        item.distrib = item.distrib || {}; 
+        item.distrib.tba = tbaChk.checked; 
+        saveDebounced(); 
+      };
+      tbaLabel.appendChild(tbaChk); 
+      tbaLabel.appendChild(document.createTextNode('TBA'));
+      tdDist.appendChild(date); 
+      tdDist.appendChild(tbaLabel);
+
+      // Status
+      const tdStatus = document.createElement('td'); 
+      tdStatus.className='cell';
+      const sel = document.createElement('select'); 
+      sel.innerHTML = '<option value="---">---</option><option value="Win">Win</option><option value="Lose">Lose</option>';
+      sel.value = item.status || '---'; 
+      sel.onchange = ()=>{ 
+        item.status = sel.value; 
+        saveDebounced(); 
+      };
+      tdStatus.appendChild(sel);
+
+      // Actions
+      const tdAction = document.createElement('td'); 
+      tdAction.className='cell';
+      const actions = document.createElement('div'); 
+      actions.className='row-actions';
+
+      const btnMove = document.createElement('button'); 
+      btnMove.className='icon-btn'; 
+      btnMove.title = state.currentTab==='aktif' ? 'Pindahkan ke Selesai' : 'Pindahkan ke Aktif';
+      btnMove.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="M12 5l7 7-7 7"></path></svg>';
+      btnMove.onclick = ()=>{
+        if(state.currentTab==='aktif'){
+          item.done = true; 
+          saveDebounced(); 
+          render(); 
+        } else {
+          const utamaId = 'wallet_utama';
+          if(state.current===utamaId){ 
+            item.done = false; 
+            saveDebounced(); 
+            render(); 
+          } else { 
+            const cur = state.wallets[state.current]; 
+            cur.items = cur.items.filter(x=>x.id!==item.id); 
+            if(!state.wallets[utamaId]){ 
+              state.wallets[utamaId] = {id:utamaId,name:'Utama',items:[]}; 
+              state.order.unshift(utamaId);
+            } 
+            item.done = false; 
+            state.wallets[utamaId].items.push(item); 
+            saveState(); 
+            render(); 
+          }
+        }
+      };
+
+      const btnDelete = document.createElement('button'); 
+      btnDelete.className='icon-btn'; 
+      btnDelete.title='Hapus';
+      btnDelete.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>';
+      btnDelete.onclick = ()=>{ 
+        if(confirm('Hapus item?')){ 
+          wallet.items = wallet.items.filter(x=>x.id!==item.id); 
+          saveDebounced(); 
+          render(); 
+        } 
+      };
+
+      actions.appendChild(btnMove); 
+      actions.appendChild(btnDelete); 
+      tdAction.appendChild(actions);
+
+      tr.appendChild(tdName); 
+      tr.appendChild(tdDesc); 
+      tr.appendChild(tdDist); 
+      tr.appendChild(tdStatus); 
+      tr.appendChild(tdAction);
+      tbody.appendChild(tr);
+    });
+  }
+
+  function addRowToCurrent(data){ 
+    if(!state.current) return; 
+    const w = state.wallets[state.current]; 
+    const it = Object.assign({ 
+      id: uid(), 
+      name:'', 
+      desc:'', 
+      distrib:{date:'',tba:false}, 
+      status:'---', 
+      done: state.currentTab==='selesai' 
+    }, data||{}); 
+    w.items.push(it); 
+    saveDebounced(); 
+    render(); 
+    // focus trailing input of last row
+    setTimeout(()=>{ 
+      const tbody = $('tableBody'); 
+      const lastTr = tbody.querySelector('tr:last-child'); 
+      if(lastTr){ 
+        const inp = lastTr.querySelector('.tokens input.size-auto'); 
+        if(inp) inp.focus(); 
+      } 
+    },80);
+  }
+
+  function render(){ 
+    renderWallets(); 
+    renderTable($('globalSearch').value.trim()); 
+  }
+
+  // events + import/export
+  document.addEventListener('keydown', (e)=>{ 
+    if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='s'){ 
+      e.preventDefault(); 
+      exportWallet(state.current); 
+    } 
+  });
+
+  $('addWalletBtn').onclick = ()=>{ 
+    const name = $('newWalletName').value.trim(); 
+    if(!name){ 
+      alert('Masukkan nama wallet'); 
+      return; 
+    } 
+    const id = 'w_'+uid(); 
+    state.wallets[id] = {id,name,items:[]}; 
+    state.order.push(id); 
+    $('newWalletName').value=''; 
+    state.current = id; 
+    state.currentTab='aktif'; 
+    saveState(); 
+    render(); 
+  };
+
+  $('addRowBtn').onclick = ()=> addRowToCurrent();
+  $('addRowBottom').onclick = ()=> addRowToCurrent();
+
+  $('tabAktif').onclick = ()=>{ 
+    state.currentTab='aktif'; 
+    $('tabAktif').classList.add('active'); 
+    $('tabSelesai').classList.remove('active'); 
+    render(); 
+  };
+  
+  $('tabSelesai').onclick = ()=>{ 
+    state.currentTab='selesai'; 
+    $('tabSelesai').classList.add('active'); 
+    $('tabAktif').classList.remove('active'); 
+    render(); 
+  };
+
+  $('globalSearch').oninput = debounce(()=> renderTable($('globalSearch').value.trim()), 220);
+
+  function download(filename, text){ 
+    const a = document.createElement('a'); 
+    a.href = URL.createObjectURL(new Blob([text], {type:'application/json'})); 
+    a.download = filename; 
+    a.click(); 
+  }
+  
+  function exportAll(){ 
+    download('raffle_all_'+new Date().toISOString().slice(0,19)+'.json', JSON.stringify(state, null, 2)); 
+  }
+  
+  function exportWallet(walletId){ 
+    if(!walletId){ 
+      alert('Tidak ada wallet terpilih'); 
+      return; 
+    } 
+    const payload = { 
+      id: walletId, 
+      wallet: state.wallets[walletId] 
+    }; 
+    download((state.wallets[walletId].name||'wallet')+'_export.json', JSON.stringify(payload, null,2)); 
+  }
+
+  $('exportAllBtn').onclick = exportAll; 
+  $('exportBtn').onclick = ()=> exportWallet(state.current); 
+  $('exportCurrentBtn').onclick = ()=> exportWallet(state.current);
+
+  $('importAllBtn').onclick = ()=>{ 
+    $('fileInput').onchange = async (ev)=>{ 
+      const f = ev.target.files[0]; 
+      if(!f) return; 
+      const text = await f.text(); 
+      if(!confirm('Import akan menggantikan seluruh data. Lanjutkan?')){ 
+        ev.target.value=''; 
+        return; 
+      } 
+      try{ 
+        const parsed = JSON.parse(text); 
+        state = parsed; 
+        saveState(); 
+        render(); 
+        alert('Import selesai'); 
+      }catch(e){ 
+        alert('File tidak valid'); 
+      } 
+      ev.target.value=''; 
+    }; 
+    $('fileInput').click(); 
+  };
+
+  $('importBtn').onclick = ()=>{ 
+    $('fileInput').onchange = async (ev)=>{ 
+      const f = ev.target.files[0]; 
+      if(!f) return; 
+      const text = await f.text(); 
+      try{ 
+        const parsed = JSON.parse(text); 
+        if(parsed.wallet){ 
+          if(confirm('Ganti data wallet "'+ (state.wallets[state.current].name||'') +'" dengan isi file?')){ 
+            state.wallets[state.current] = parsed.wallet; 
+            state.wallets[state.current].id = state.current; 
+            saveState(); 
+            render(); 
+            alert('Import wallet selesai'); 
+          } 
+        } else if(parsed.wallets){ 
+          if(confirm('Import file wallet lengkap. Ganti seluruh data?')){ 
+            state = parsed; 
+            saveState(); 
+            render(); 
+            alert('Import selesai'); 
+          } 
+        } 
+      }catch(e){ 
+        alert('File tidak valid'); 
+      } 
+      ev.target.value=''; 
+    }; 
+    $('fileInput').click(); 
+  };
+
+  $('clearBtn').onclick = ()=>{ 
+    if(confirm('Reset semua data (localStorage)?')){ 
+      localStorage.removeItem(STORAGE_KEY); 
+      state = { wallets:{}, order:[], current:null, currentTab:'aktif' }; 
+      defaultData(); 
+      saveState(); 
+      render(); 
+    } 
+  };
+
+  loadState(); 
+  render();
+  </script>
+</body>
+
+</html>
